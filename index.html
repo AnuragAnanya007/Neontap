@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>NEON TAP — Jinx Mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Bungee&family=Bungee+Shade&family=Permanent+Marker&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+  /* THEMES */
+  :root, [data-theme="synthwave"] {
+    --bg-0: #08051a; --bg-1: #110a2e; --bg-2: #1f0d4a;
+    --accent: #ff1493; --accent2: #00e5ff;
+    --grid-line: rgba(0,229,255,0.12); --horizon: #ff1493;
+    --ink: #f0e9ff; --dim: #7a6fa0;
+  }
+  [data-theme="vapor"] {
+    --bg-0: #0c0420; --bg-1: #1a0838; --bg-2: #2a0d52;
+    --accent: #ff71ce; --accent2: #b967ff;
+    --grid-line: rgba(185,103,255,0.12); --horizon: #b967ff;
+    --ink: #fdf6ff; --dim: #8a7ba8;
+  }
+  [data-theme="toxic"] {
+    --bg-0: #02110a; --bg-1: #03220f; --bg-2: #053018;
+    --accent: #39ff14; --accent2: #c8ff00;
+    --grid-line: rgba(57,255,20,0.12); --horizon: #39ff14;
+    --ink: #d8ffd8; --dim: #5e8a5e;
+  }
+  [data-theme="blood"] {
+    --bg-0: #110204; --bg-1: #220409; --bg-2: #330610;
+    --accent: #ff003c; --accent2: #ff6b00;
+    --grid-line: rgba(255,0,60,0.12); --horizon: #ff003c;
+    --ink: #ffe5e5; --dim: #8a5e5e;
+  }
+  [data-theme="mono"] {
+    --bg-0: #000; --bg-1: #0a0a0a; --bg-2: #181818;
+    --accent: #ffffff; --accent2: #cccccc;
+    --grid-line: rgba(255,255,255,0.1); --horizon: #ffffff;
+    --ink: #fff; --dim: #555;
+  }
+
+  :root {
+    --hud-h: clamp(56px, 9vh, 88px);
+    --tile-gap: clamp(4px, 1vmin, 14px);
+    --tile-radius: clamp(8px, 1.6vmin, 18px);
+    --pad: clamp(12px, 2.5vmin, 28px);
+    --font-arcade: 'Press Start 2P', ui-monospace, monospace;
+    --font-bungee: 'Bungee', 'Impact', sans-serif;
+    --font-shade: 'Bungee Shade', 'Bungee', sans-serif;
+    --font-marker: 'Permanent Marker', 'Comic Sans MS', cursive;
+    --font-russo: 'Russo One', 'Arial Black', sans-serif;
+    --font-mono: 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-0); color: var(--ink);
+    font-family: var(--font-mono);
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: background 0.6s;
+  }
+
+  /* BACKDROP */
+  .bg-deep {
+    position: fixed; inset: 0; z-index: -5;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 60%, color-mix(in srgb, var(--horizon) 28%, transparent), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 20% 10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 100%, color-mix(in srgb, var(--accent2) 20%, transparent), transparent 60%),
+      linear-gradient(180deg, var(--bg-2) 0%, var(--bg-1) 35%, var(--bg-0) 100%);
+    transition: background 0.6s;
+  }
+  .bg-floor {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 50%;
+    z-index: -4; perspective: 600px; perspective-origin: 50% 0%;
+    overflow: hidden; opacity: 0.7; pointer-events: none;
+  }
+  .bg-floor::before {
+    content: ""; position: absolute; bottom: -50%; left: -50%; right: -50%; height: 200%;
+    background-image:
+      linear-gradient(var(--grid-line) 2px, transparent 2px),
+      linear-gradient(90deg, var(--grid-line) 2px, transparent 2px);
+    background-size: 60px 60px;
+    transform: rotateX(60deg);
+    animation: floorScroll 8s linear infinite;
+  }
+  @keyframes floorScroll {
+    from { transform: rotateX(60deg) translateY(0); }
+    to   { transform: rotateX(60deg) translateY(60px); }
+  }
+  .bg-graffiti, .bg-stars {
+    position: fixed; inset: 0; z-index: -3;
+    pointer-events: none; overflow: hidden;
+  }
+  .graffiti {
+    position: absolute;
+    font-family: var(--font-marker);
+    text-transform: uppercase;
+    opacity: 0; pointer-events: none; white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .bg-stars span {
+    position: absolute;
+    width: 2px; height: 2px;
+    border-radius: 50%;
+    background: var(--ink); opacity: 0.4;
+    animation: starDrift linear infinite;
+  }
+  @keyframes starDrift {
+    from { transform: translateY(-10vh); opacity: 0; }
+    10%  { opacity: 0.6; }
+    90%  { opacity: 0.6; }
+    to   { transform: translateY(110vh); opacity: 0; }
+  }
+  .bg-scan {
+    position: fixed; inset: 0; z-index: 100;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg,
+      transparent 0px, transparent 2px,
+      rgba(0,0,0,0.14) 3px, rgba(0,0,0,0.14) 4px);
+    mix-blend-mode: multiply; opacity: 0.6;
+  }
+  .bg-vignette {
+    position: fixed; inset: 0; z-index: 99;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.45) 100%);
+  }
+  .glitch-overlay {
+    position: fixed; inset: 0; z-index: 101;
+    pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,20,147,0.15) 50%, transparent 100%);
+    mix-blend-mode: screen;
+  }
+  .glitch-overlay.fire { animation: glitchBurst 0.18s steps(2, end); }
+  @keyframes glitchBurst {
+    0%   { opacity: 0; transform: translateX(0); }
+    25%  { opacity: 1; transform: translateX(-8px); }
+    50%  { opacity: 1; transform: translateX(6px); }
+    75%  { opacity: 1; transform: translateX(-4px); }
+    100% { opacity: 0; transform: translateX(0); }
+  }
+
+  .cabinet {
+    position: fixed; inset: clamp(6px, 1.5vmin, 14px);
+    z-index: 60; pointer-events: none;
+  }
+  .cabinet::before, .cabinet::after,
+  .cabinet > .br1, .cabinet > .br2 {
+    content: ""; position: absolute;
+    width: clamp(22px, 4vmin, 38px);
+    height: clamp(22px, 4vmin, 38px);
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 14px var(--accent);
+    opacity: 0.7;
+  }
+  .cabinet::before { top: 0; left: 0; border-right: none; border-bottom: none; }
+  .cabinet::after  { top: 0; right: 0; border-left: none; border-bottom: none; }
+  .cabinet > .br1  { bottom: 0; left: 0; border-right: none; border-top: none; }
+  .cabinet > .br2  { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+  /* STAGE */
+  #stage {
+    position: relative; width: 100%; height: 100%;
+    display: grid;
+    grid-template-rows: var(--hud-h) 1fr;
+    padding: var(--pad);
+    gap: clamp(8px, 1.5vh, 16px);
+  }
+
+  /* HUD */
+  .hud {
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: 12px;
+    z-index: 10; color: var(--dim);
+    text-transform: uppercase;
+  }
+  .hud .stat { display: flex; flex-direction: column; gap: 3px; }
+  .hud .stat .label {
+    font-family: var(--font-arcade);
+    font-size: clamp(7px, 1.1vmin, 9px);
+    letter-spacing: 0.2em; color: var(--dim);
+  }
+  .hud .stat .value {
+    font-family: var(--font-russo);
+    font-size: clamp(22px, 4.5vmin, 36px);
+    font-weight: 900; letter-spacing: 0.04em;
+    color: var(--ink);
+    text-shadow:
+      0 0 4px var(--ink), 0 0 12px currentColor,
+      2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent),
+      -2px 0 0 color-mix(in srgb, var(--accent2) 70%, transparent);
+    line-height: 1;
+  }
+  .hud .stat.right { text-align: right; align-items: flex-end; }
+  .hud .stat .value.gold {
+    color: #ffb800;
+    text-shadow: 0 0 4px #ffb800, 0 0 14px #ffb800,
+      2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  .hud .stat .value.bump { animation: scoreBump 0.3s ease-out; }
+  @keyframes scoreBump {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.22) rotate(-2deg); filter: brightness(1.5); }
+  }
+
+  .center-stack {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 6px;
+  }
+  .mode-pill {
+    font-family: var(--font-arcade);
+    font-size: clamp(7px, 1.1vmin, 9px);
+    letter-spacing: 0.25em; color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 5px 11px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    text-transform: uppercase; pointer-events: none; white-space: nowrap;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent);
+    animation: pillBlink 3s ease-in-out infinite;
+  }
+  @keyframes pillBlink {
+    0%, 92%, 100% { opacity: 1; }
+    96%           { opacity: 0.4; }
+  }
+
+  /* Stage progress chip — replaces level chip */
+  .stage-chip {
+    display: flex; flex-direction: column; gap: 3px;
+    font-family: var(--font-arcade);
+    font-size: clamp(7px, 1.1vmin, 9px);
+    letter-spacing: 0.2em; color: var(--ink);
+    text-transform: uppercase; white-space: nowrap;
+    align-items: center;
+  }
+  .stage-chip-row {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .stage-chip .stage-num {
+    color: #ffb800; font-weight: 900;
+    font-size: clamp(10px, 1.5vmin, 12px);
+    text-shadow: 0 0 8px #ffb800;
+  }
+  .stage-chip .stage-bar {
+    width: clamp(70px, 16vmin, 130px);
+    height: 5px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px; overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .stage-chip .stage-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    box-shadow: 0 0 8px var(--accent);
+    transition: width 0.35s cubic-bezier(0.2,0.8,0.2,1);
+  }
+  .stage-chip .stage-bar.almost .stage-fill {
+    animation: barPulse 0.5s ease-in-out infinite;
+  }
+  @keyframes barPulse {
+    0%, 100% { box-shadow: 0 0 8px var(--accent); filter: brightness(1); }
+    50%      { box-shadow: 0 0 18px var(--accent), 0 0 32px var(--accent); filter: brightness(1.5); }
+  }
+  .stage-chip .micro {
+    font-size: 7px; color: var(--dim);
+    letter-spacing: 0.15em;
+  }
+
+  .mega-indicator {
+    display: none; align-items: center; gap: 6px;
+    font-family: var(--font-shade);
+    font-size: clamp(11px, 1.6vmin, 14px);
+    letter-spacing: 0.1em; color: #ffb800;
+    text-shadow: 0 0 12px #ffb800, 0 0 24px #ffb800;
+    text-transform: uppercase;
+    animation: megaWobble 0.4s ease-in-out infinite;
+  }
+  .mega-indicator.show { display: inline-flex; }
+  @keyframes megaWobble {
+    0%, 100% { transform: rotate(-3deg) scale(1); }
+    50%      { transform: rotate(3deg) scale(1.1); }
+  }
+
+  /* PLAY AREA */
+  .play {
+    grid-row: 2; position: relative;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: clamp(10px, 2.5vmin, 24px);
+    min-height: 0; min-width: 0;
+  }
+
+  .combo-glow {
+    position: absolute; inset: -4px;
+    border-radius: 12px; pointer-events: none; z-index: 5;
+    box-shadow: inset 0 0 0 2px transparent;
+    transition: box-shadow 0.3s;
+  }
+  .combo-glow.lvl1 { box-shadow: inset 0 0 30px 0 color-mix(in srgb, var(--accent2) 30%, transparent); }
+  .combo-glow.lvl2 { box-shadow: inset 0 0 50px 4px color-mix(in srgb, var(--accent) 50%, transparent); }
+  .combo-glow.lvl3 {
+    box-shadow: inset 0 0 80px 8px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 40px var(--accent);
+    animation: comboPulse 0.4s ease-in-out infinite;
+  }
+  @keyframes comboPulse {
+    0%, 100% { filter: brightness(1) saturate(1); }
+    50%      { filter: brightness(1.3) saturate(1.4); }
+  }
+
+  .timer-ring {
+    position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+    width: clamp(40px, 7vmin, 60px); height: clamp(40px, 7vmin, 60px);
+    z-index: 10; pointer-events: none;
+    opacity: 0; transition: opacity 0.2s;
+    filter: drop-shadow(0 0 6px currentColor);
+  }
+  .timer-ring.active { opacity: 1; }
+  .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .timer-ring circle { fill: none; stroke-width: 4; stroke-linecap: round; }
+  .timer-ring .track { stroke: rgba(255,255,255,0.08); }
+  .timer-ring .progress {
+    stroke: var(--accent2); stroke-dasharray: 150.8; stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 6px var(--accent2));
+    transition: stroke-dashoffset 0.05s linear, stroke 0.2s;
+  }
+  .timer-ring.urgent .progress { stroke: var(--accent); filter: drop-shadow(0 0 8px var(--accent)); }
+
+  .modifier-banner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-family: var(--font-shade);
+    font-size: clamp(40px, 11vmin, 96px);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent);
+    text-shadow:
+      0 0 24px var(--accent), 0 0 48px var(--accent),
+      4px 0 0 color-mix(in srgb, var(--accent) 70%, transparent),
+      -4px 0 0 color-mix(in srgb, var(--accent2) 70%, transparent);
+    pointer-events: none; z-index: 30; opacity: 0;
+    white-space: nowrap; text-align: center;
+  }
+  .modifier-banner.show { animation: bannerFlash 1.1s ease-out; }
+  @keyframes bannerFlash {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) skewX(-15deg) rotate(-5deg); filter: blur(20px); }
+    20%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05) skewX(0) rotate(0); filter: blur(0); }
+    70%  { opacity: 1; transform: translate(-50%, -50%) scale(1) skewX(0) rotate(0); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95) skewX(8deg) rotate(3deg); }
+  }
+
+  /* STAGE-UP banner — bigger than level-up */
+  .stageup-banner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 35; opacity: 0;
+  }
+  .stageup-banner.show { animation: stageUp 2.2s ease-out; }
+  .stageup-banner .su-line1 {
+    font-family: var(--font-arcade);
+    font-size: clamp(11px, 1.6vmin, 14px);
+    letter-spacing: 0.5em;
+    color: var(--accent2); text-shadow: 0 0 12px var(--accent2);
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .stageup-banner .su-stage {
+    font-family: var(--font-shade);
+    font-size: clamp(64px, 18vmin, 160px);
+    letter-spacing: 0.05em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), #ffb800, var(--accent));
+    background-size: 200% 200%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 24px var(--accent));
+    line-height: 1;
+    animation: stageGradient 1.5s ease-in-out infinite;
+  }
+  @keyframes stageGradient {
+    0%, 100% { background-position: 0% 50%; }
+    50%      { background-position: 100% 50%; }
+  }
+  .stageup-banner .su-grid-info {
+    font-family: var(--font-bungee);
+    font-size: clamp(20px, 4vmin, 32px);
+    letter-spacing: 0.1em;
+    color: var(--ink);
+    text-shadow: 0 0 16px var(--accent2);
+    text-transform: uppercase; margin-top: 8px;
+  }
+  .stageup-banner .su-sub {
+    font-family: var(--font-marker);
+    font-size: clamp(14px, 2.2vmin, 20px);
+    color: #b6ff3c; text-shadow: 0 0 8px #b6ff3c;
+    text-transform: uppercase; margin-top: 12px;
+    transform: rotate(-2deg);
+  }
+  @keyframes stageUp {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-10deg); filter: blur(20px); }
+    15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(2deg); filter: blur(0); }
+    25%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+    85%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95) rotate(3deg); }
+  }
+
+  /* Color swap banner — fires every 25 taps */
+  .swap-banner {
+    position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; z-index: 34; opacity: 0;
+  }
+  .swap-banner.show { animation: swapFlash 1.6s ease-out; }
+  .swap-banner .sw-line {
+    font-family: var(--font-marker);
+    font-size: clamp(36px, 9vmin, 80px);
+    color: #b6ff3c;
+    text-shadow:
+      4px 4px 0 #000,
+      0 0 24px #b6ff3c,
+      0 0 48px var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transform: rotate(-5deg);
+  }
+  @keyframes swapFlash {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-20deg); }
+    20%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(5deg); }
+    50%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1) rotate(8deg); }
+  }
+
+  .mod-tag {
+    position: absolute; top: clamp(60px, 9vmin, 84px); left: 50%; transform: translateX(-50%);
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 10px); letter-spacing: 0.25em;
+    padding: 5px 12px;
+    border: 1px solid var(--accent); border-radius: 999px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    text-transform: uppercase; z-index: 10; pointer-events: none;
+    opacity: 0; transition: opacity 0.3s;
+    text-align: center; max-width: 90%; white-space: nowrap;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .mod-tag.visible { opacity: 1; }
+
+  .prompt-area {
+    width: 100%; display: flex;
+    align-items: center; justify-content: center;
+    min-height: 0; flex: 0 1 auto; position: relative;
+  }
+  .prompt {
+    font-family: var(--font-shade);
+    font-size: clamp(36px, 11vmin, 100px);
+    letter-spacing: 0.05em; text-transform: uppercase;
+    text-align: center; line-height: 1;
+    transition: transform 0.15s, opacity 0.15s;
+    position: relative;
+    animation: promptWobble 4s ease-in-out infinite;
+  }
+  @keyframes promptWobble {
+    0%, 100% { transform: rotate(-1deg); }
+    25%      { transform: rotate(1deg); }
+    50%      { transform: rotate(-0.5deg); }
+    75%      { transform: rotate(0.5deg); }
+  }
+  .prompt::before, .prompt::after {
+    content: attr(data-text);
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%; pointer-events: none;
+  }
+  .prompt::before {
+    color: color-mix(in srgb, var(--accent) 80%, transparent);
+    transform: translate(-3px, 0); z-index: -1; mix-blend-mode: screen;
+  }
+  .prompt::after {
+    color: color-mix(in srgb, var(--accent2) 80%, transparent);
+    transform: translate(3px, 0); z-index: -1; mix-blend-mode: screen;
+  }
+  .prompt.swap-in { animation: swapIn 0.25s ease-out, promptWobble 4s ease-in-out infinite 0.25s; }
+  @keyframes swapIn {
+    from { transform: scale(0.6) rotate(-8deg); opacity: 0; filter: blur(8px); }
+    to   { transform: scale(1) rotate(-1deg);   opacity: 1; filter: blur(0); }
+  }
+  .prompt.marker {
+    font-family: var(--font-marker);
+    transform: rotate(-3deg);
+  }
+  .prompt.marker::before, .prompt.marker::after { display: none; }
+
+  /* Phantom prompt — color not in grid */
+  .prompt.phantom {
+    animation: phantomPulse 0.5s ease-in-out infinite;
+  }
+  @keyframes phantomPulse {
+    0%, 100% { filter: brightness(1) drop-shadow(0 0 12px currentColor); }
+    50%      { filter: brightness(1.4) drop-shadow(0 0 28px currentColor); }
+  }
+
+  /* GRID */
+  .grid-wrap {
+    flex: 1 1 auto; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 0; min-width: 0; position: relative;
+  }
+  .grid {
+    --cols: 2; --rows: 2;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+    grid-template-rows: repeat(var(--rows), 1fr);
+    gap: var(--tile-gap);
+    width: min(82vw, 72vh, 540px);
+    height: min(82vw, 72vh, 540px);
+    transition: width 0.5s cubic-bezier(0.2,0.8,0.2,1),
+                height 0.5s cubic-bezier(0.2,0.8,0.2,1),
+                transform 0.4s cubic-bezier(0.2,0.8,0.2,1);
+    position: relative;
+  }
+  .grid.mirror { transform: scaleX(-1); }
+
+  .tile {
+    border-radius: var(--tile-radius);
+    border: 2px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.03);
+    position: relative; cursor: pointer;
+    transition: transform 0.5s cubic-bezier(0.2,0.8,0.2,1),
+                box-shadow 0.2s, border-color 0.2s,
+                filter 0.4s, opacity 0.5s, background 0.4s;
+    overflow: hidden;
+    min-width: 0; min-height: 0;
+    transform: rotate(var(--tilt, 0deg));
+    background-color: var(--tile-color, #fff);
+  }
+  .tile:nth-child(odd)  { --tilt: -0.6deg; }
+  .tile:nth-child(even) { --tilt: 0.6deg; }
+  .tile:nth-child(3n)   { --tilt: -0.9deg; }
+  .tile:nth-child(4n)   { --tilt: 0.9deg; }
+
+  .tile::before {
+    content: ""; position: absolute; inset: 0;
+    background: var(--tile-color, #fff); opacity: 0.85;
+    transition: opacity 0.4s, filter 0.4s, background 0.4s;
+  }
+  .tile::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.45), transparent 50%),
+      linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.12) 50%, transparent 70%);
+    background-size: 100% 100%, 200% 200%;
+    background-position: 0 0, -100% -100%;
+    pointer-events: none;
+    animation: tileShine 4s ease-in-out infinite;
+  }
+  @keyframes tileShine {
+    0%, 100% { background-position: 0 0, -100% -100%; }
+    50%      { background-position: 0 0, 200% 200%; }
+  }
+  .tile:active { transform: scale(0.94) rotate(var(--tilt, 0deg)); }
+
+  .tile {
+    box-shadow:
+      0 0 24px color-mix(in srgb, var(--tile-color, #fff) 60%, transparent),
+      inset 0 0 32px color-mix(in srgb, var(--tile-color, #fff) 40%, transparent);
+  }
+
+  /* MEGA tile */
+  .tile.mega::after {
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.6), transparent 50%),
+      linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.3) 50%, transparent 70%),
+      radial-gradient(circle at center, transparent 60%, #ffb800 100%);
+    animation: tileShine 4s ease-in-out infinite, megaTilePulse 0.6s ease-in-out infinite;
+  }
+  @keyframes megaTilePulse {
+    0%, 100% { box-shadow: inset 0 0 0 4px #ffb800, 0 0 16px #ffb800; }
+    50%      { box-shadow: inset 0 0 0 4px #ffb800, 0 0 40px #ffb800; }
+  }
+
+  /* Rainbow tile — surprise */
+  .tile.rainbow::before {
+    background: linear-gradient(135deg,
+      #ff0080, #ff8c00, #ffd700, #00ff80, #00d4ff, #b967ff, #ff0080);
+    background-size: 400% 400%;
+    animation: rainbowShift 0.8s linear infinite;
+    opacity: 0.95;
+  }
+  @keyframes rainbowShift {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 400% 50%; }
+  }
+  .tile.rainbow {
+    box-shadow: 0 0 32px rgba(255,255,255,0.8), inset 0 0 24px rgba(255,255,255,0.4);
+    animation: rainbowGlow 0.6s ease-in-out infinite;
+  }
+  @keyframes rainbowGlow {
+    0%, 100% { filter: brightness(1.1); }
+    50%      { filter: brightness(1.5) hue-rotate(60deg); }
+  }
+
+  /* Wild tile — surprise (any tap correct) */
+  .tile.wild::before {
+    background: radial-gradient(circle at center, #ffffff, #e0e0e0 60%, #b0b0b0);
+    opacity: 1;
+    animation: wildShimmer 1s ease-in-out infinite;
+  }
+  @keyframes wildShimmer {
+    0%, 100% { filter: brightness(1) blur(0); }
+    50%      { filter: brightness(1.4) blur(0.5px); }
+  }
+  .tile.wild {
+    box-shadow:
+      0 0 32px rgba(255,255,255,0.9),
+      inset 0 0 32px rgba(255,255,255,0.5);
+    border-color: rgba(255,255,255,0.6);
+  }
+  .tile.wild::after {
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.8), transparent 50%),
+      conic-gradient(from 0deg, transparent, rgba(255,255,255,0.3), transparent, rgba(255,255,255,0.3), transparent);
+    animation: wildSpin 2s linear infinite;
+  }
+  @keyframes wildSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  .grid.shadow .tile::before { opacity: 0.05; }
+  .grid.shadow .tile { border-color: rgba(255,255,255,0.4); box-shadow: none; }
+
+  .tile.flash { animation: tileFlash 0.4s ease-out; }
+  @keyframes tileFlash {
+    0%   { box-shadow: 0 0 0 0 rgba(255,255,255,1), inset 0 0 32px rgba(255,255,255,0.8); }
+    50%  { box-shadow: 0 0 80px 12px rgba(255,255,255,0.8), inset 0 0 60px rgba(255,255,255,0.7); }
+    100% { box-shadow: 0 0 24px rgba(0,0,0,0.4), inset 0 0 32px rgba(0,0,0,0.2); }
+  }
+  .tile.wrong { animation: tileWrong 0.5s ease-out; }
+  @keyframes tileWrong {
+    0%, 100% { transform: translateX(0) rotate(var(--tilt,0deg)); }
+    20%      { transform: translateX(-8px) rotate(calc(var(--tilt,0deg) - 3deg)); filter: brightness(0.4) saturate(0); }
+    40%      { transform: translateX(8px) rotate(calc(var(--tilt,0deg) + 3deg));  filter: brightness(0.4) saturate(0); }
+    60%      { transform: translateX(-6px) rotate(calc(var(--tilt,0deg) - 2deg)); filter: brightness(0.4) saturate(0); }
+    80%      { transform: translateX(6px) rotate(calc(var(--tilt,0deg) + 2deg));  filter: brightness(0.4) saturate(0); }
+  }
+  .tile.shuffle-anim { animation: shuffleSpin 0.5s ease-in-out; }
+  @keyframes shuffleSpin {
+    0%   { transform: scale(1) rotate(var(--tilt, 0deg)); }
+    50%  { transform: scale(0.7) rotate(180deg); filter: blur(4px); }
+    100% { transform: scale(1) rotate(var(--tilt, 0deg)); filter: blur(0); }
+  }
+  .tile.entering { animation: tileEnter 0.7s cubic-bezier(0.2,0.8,0.2,1); }
+  @keyframes tileEnter {
+    0%   { opacity: 0; transform: scale(0) rotate(180deg); filter: blur(20px); }
+    60%  { opacity: 1; transform: scale(1.2) rotate(-10deg); filter: blur(0); }
+    100% { opacity: 1; transform: scale(1) rotate(var(--tilt, 0deg)); }
+  }
+  .tile.color-swap { animation: colorSwap 0.6s cubic-bezier(0.2,0.8,0.2,1); }
+  @keyframes colorSwap {
+    0%   { transform: scale(1) rotate(var(--tilt, 0deg)) rotateY(0); }
+    50%  { transform: scale(0.85) rotate(var(--tilt, 0deg)) rotateY(180deg); filter: blur(2px) brightness(1.5); }
+    100% { transform: scale(1) rotate(var(--tilt, 0deg)) rotateY(360deg); }
+  }
+
+  .float-points {
+    position: absolute; pointer-events: none;
+    font-family: var(--font-shade);
+    font-size: clamp(22px, 4vmin, 38px);
+    color: #b6ff3c; text-shadow: 0 0 16px #b6ff3c;
+    animation: floatUp 0.9s ease-out forwards; z-index: 20;
+  }
+  .float-points.mega {
+    font-size: clamp(36px, 6vmin, 60px);
+    color: #ffb800 !important;
+    text-shadow: 0 0 20px #ffb800, 0 0 40px #ffb800 !important;
+    animation: floatUpMega 1.2s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0%   { transform: translate(-50%, 0) scale(0.5) rotate(-5deg); opacity: 0; }
+    20%  { transform: translate(-50%, -10px) scale(1.2) rotate(-2deg); opacity: 1; }
+    100% { transform: translate(-50%, -80px) scale(0.9) rotate(0); opacity: 0; }
+  }
+  @keyframes floatUpMega {
+    0%   { transform: translate(-50%, 0) scale(0.3) rotate(-15deg); opacity: 0; }
+    20%  { transform: translate(-50%, -20px) scale(1.5) rotate(5deg); opacity: 1; }
+    100% { transform: translate(-50%, -120px) scale(1) rotate(-5deg); opacity: 0; }
+  }
+
+  .particle {
+    position: absolute; pointer-events: none; z-index: 19;
+  }
+  .particle.dot   { width: 6px; height: 6px; border-radius: 50%; }
+  .particle.spark { width: 3px; height: 12px; border-radius: 1px; }
+  .particle.chunk { width: 8px; height: 8px; border-radius: 2px; }
+
+  .milestone-flash {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center, color-mix(in srgb, var(--accent) 60%, transparent), transparent 70%);
+    pointer-events: none; z-index: 25; opacity: 0;
+  }
+  .milestone-flash.active { animation: milestonePulse 0.6s ease-out; }
+  .milestone-flash.huge.active { animation: milestonePulse 1.2s ease-out; }
+  @keyframes milestonePulse {
+    0%   { opacity: 0; transform: scale(0.5); }
+    40%  { opacity: 1; transform: scale(1.1); }
+    100% { opacity: 0; transform: scale(1.4); }
+  }
+
+  .wow-splash {
+    position: absolute; inset: 0;
+    pointer-events: none; z-index: 36;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+  }
+  .wow-splash .wow-text {
+    font-family: var(--font-marker);
+    font-size: clamp(48px, 14vmin, 130px);
+    color: #ffb800;
+    text-shadow:
+      4px 4px 0 var(--bg-0),
+      0 0 30px #ffb800,
+      0 0 60px var(--accent);
+    transform: rotate(-8deg);
+    text-transform: uppercase;
+    letter-spacing: 0.05em; white-space: nowrap;
+  }
+  .wow-splash.show { animation: wowPop 1s ease-out; }
+  @keyframes wowPop {
+    0%   { opacity: 0; transform: scale(0.2) rotate(-30deg); }
+    25%  { opacity: 1; transform: scale(1.3) rotate(8deg); }
+    50%  { opacity: 1; transform: scale(0.95) rotate(-5deg); }
+    75%  { opacity: 1; transform: scale(1.05) rotate(3deg); }
+    100% { opacity: 0; transform: scale(1.2) rotate(0deg); }
+  }
+
+  .countdown {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-family: var(--font-shade);
+    font-size: clamp(60px, 18vmin, 180px);
+    color: #b6ff3c;
+    text-shadow: 0 0 30px #b6ff3c, 0 0 60px #b6ff3c;
+    pointer-events: none; z-index: 40; opacity: 0;
+    letter-spacing: 0.05em;
+  }
+  .countdown.show { animation: countdownPop 0.6s ease-out; }
+  @keyframes countdownPop {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+    40%  { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(2); }
+  }
+
+  /* SCREENS */
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    z-index: 50;
+    padding: clamp(16px, 3vmin, 32px);
+    text-align: center; overflow-y: auto;
+  }
+  .screen.hidden { display: none; }
+
+  .marquee {
+    position: absolute; top: clamp(20px, 4vmin, 36px); left: 0; right: 0;
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 11px);
+    letter-spacing: 0.4em; color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+    overflow: hidden; white-space: nowrap;
+    text-transform: uppercase; pointer-events: none;
+  }
+  .marquee-track {
+    display: inline-block; padding-left: 100%;
+    animation: marqueeScroll 22s linear infinite;
+  }
+  @keyframes marqueeScroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-100%); }
+  }
+
+  .screen .logo {
+    font-family: var(--font-shade);
+    font-size: clamp(56px, 18vmin, 160px);
+    letter-spacing: 0.04em; line-height: 0.85;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent));
+    background-size: 200% 200%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 24px color-mix(in srgb, var(--accent) 60%, transparent));
+    margin-bottom: 4px;
+    animation: logoShimmer 3s ease-in-out infinite;
+    position: relative;
+  }
+  @keyframes logoShimmer {
+    0%, 100% { background-position: 0% 50%; filter: drop-shadow(0 0 24px color-mix(in srgb, var(--accent) 60%, transparent)); }
+    50%      { background-position: 100% 50%; filter: drop-shadow(0 0 36px color-mix(in srgb, var(--accent2) 60%, transparent)); }
+  }
+
+  .jinx-tag {
+    position: absolute;
+    top: clamp(70px, 12vmin, 110px);
+    right: clamp(20px, 8vmin, 80px);
+    font-family: var(--font-marker);
+    font-size: clamp(12px, 2vmin, 18px);
+    color: #b6ff3c; text-shadow: 0 0 10px #b6ff3c;
+    transform: rotate(8deg); pointer-events: none;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    animation: jinxTagWobble 2s ease-in-out infinite;
+  }
+  @keyframes jinxTagWobble {
+    0%, 100% { transform: rotate(8deg) scale(1); }
+    50%      { transform: rotate(11deg) scale(1.05); }
+  }
+
+  .screen .tag {
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 11px);
+    letter-spacing: 0.35em;
+    color: var(--dim); text-transform: uppercase;
+    margin-bottom: clamp(14px, 2.5vmin, 24px);
+    max-width: 90%;
+  }
+
+  .demo-row {
+    display: flex; gap: 8px;
+    margin-bottom: clamp(14px, 2vmin, 22px);
+  }
+  .demo-row .demo-tile {
+    width: clamp(20px, 3vmin, 28px);
+    height: clamp(20px, 3vmin, 28px);
+    border-radius: 6px;
+    background: var(--c, #fff);
+    box-shadow: 0 0 12px var(--c, #fff);
+    animation: demoPulse 1.6s ease-in-out infinite;
+  }
+  .demo-row .demo-tile:nth-child(1) { --c: #ff1493; animation-delay: 0s; transform: rotate(-3deg); }
+  .demo-row .demo-tile:nth-child(2) { --c: #00e5ff; animation-delay: 0.2s; transform: rotate(2deg); }
+  .demo-row .demo-tile:nth-child(3) { --c: #b6ff3c; animation-delay: 0.4s; transform: rotate(-2deg); }
+  .demo-row .demo-tile:nth-child(4) { --c: #ffb800; animation-delay: 0.6s; transform: rotate(3deg); }
+  .demo-row .demo-tile:nth-child(5) { --c: #b967ff; animation-delay: 0.8s; transform: rotate(-2deg); }
+  .demo-row .demo-tile:nth-child(6) { --c: #ff6b00; animation-delay: 1.0s; transform: rotate(2deg); }
+  @keyframes demoPulse {
+    0%, 100% { filter: brightness(1); }
+    50%      { filter: brightness(1.5); }
+  }
+
+  .mode-toggle {
+    display: flex; border: 1px solid var(--accent);
+    border-radius: 999px; overflow: hidden;
+    margin-bottom: clamp(12px, 2vmin, 20px);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .mode-toggle button {
+    background: transparent; border: none; color: var(--dim);
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 10px); letter-spacing: 0.2em;
+    padding: clamp(8px, 1.4vmin, 12px) clamp(18px, 3vmin, 28px);
+    cursor: pointer; text-transform: uppercase; transition: all 0.2s;
+  }
+  .mode-toggle button.active { background: var(--accent); color: var(--bg-0); }
+
+  .streak-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid #ffb800; border-radius: 999px;
+    padding: 6px 14px; margin-bottom: clamp(12px, 2vmin, 18px);
+    color: #ffb800;
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 10px);
+    letter-spacing: 0.2em; text-transform: uppercase;
+    box-shadow: 0 0 14px color-mix(in srgb, #ffb800 40%, transparent);
+  }
+  .streak-chip .flame {
+    font-size: 14px;
+    filter: drop-shadow(0 0 6px #ffb800);
+    animation: flameFlicker 1s ease-in-out infinite;
+  }
+  @keyframes flameFlicker {
+    0%, 100% { transform: scale(1) rotate(0); }
+    25%      { transform: scale(1.1) rotate(-5deg); }
+    50%      { transform: scale(0.95) rotate(3deg); }
+    75%      { transform: scale(1.05) rotate(-2deg); }
+  }
+
+  .theme-row {
+    display: flex; gap: clamp(10px, 2vmin, 18px);
+    margin-bottom: clamp(20px, 4vmin, 36px);
+    flex-wrap: wrap; justify-content: center; padding-top: 4px;
+  }
+  .theme-chip {
+    width: clamp(34px, 5.5vmin, 44px);
+    height: clamp(34px, 5.5vmin, 44px);
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.15);
+    cursor: pointer; position: relative;
+    transition: transform 0.15s, border-color 0.2s;
+    background: var(--chip-bg, #000);
+  }
+  .theme-chip:hover { transform: scale(1.1); }
+  .theme-chip.selected {
+    border-color: var(--ink); transform: scale(1.15);
+    box-shadow: 0 0 16px currentColor;
+  }
+  .theme-chip.locked { cursor: not-allowed; opacity: 0.4; }
+  .theme-chip.locked::after {
+    content: attr(data-req);
+    position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%);
+    font-family: var(--font-arcade);
+    font-size: 7px; letter-spacing: 0.1em; color: var(--dim); white-space: nowrap;
+  }
+  .theme-chip[data-key="synthwave"] { --chip-bg: linear-gradient(135deg, #ff1493, #00e5ff); }
+  .theme-chip[data-key="vapor"]     { --chip-bg: linear-gradient(135deg, #ff71ce, #b967ff); }
+  .theme-chip[data-key="toxic"]     { --chip-bg: linear-gradient(135deg, #39ff14, #c8ff00); }
+  .theme-chip[data-key="blood"]     { --chip-bg: linear-gradient(135deg, #ff003c, #ff6b00); }
+  .theme-chip[data-key="mono"]      { --chip-bg: linear-gradient(135deg, #ffffff, #666666); }
+
+  .btn {
+    background: transparent;
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--font-arcade);
+    font-size: clamp(11px, 1.6vmin, 14px);
+    letter-spacing: 0.3em;
+    padding: clamp(14px, 2.2vmin, 20px) clamp(28px, 5vmin, 44px);
+    text-transform: uppercase; cursor: pointer; border-radius: 4px;
+    box-shadow:
+      0 0 16px color-mix(in srgb, var(--accent) 40%, transparent),
+      inset 0 0 16px color-mix(in srgb, var(--accent) 10%, transparent);
+    transition: all 0.15s; margin-top: 8px;
+    position: relative; overflow: hidden;
+  }
+  .btn::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 25%, transparent), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+  .btn:hover::before { transform: translateX(100%); }
+  .btn:hover { background: var(--accent); color: var(--bg-0); }
+  .btn:active { transform: scale(0.96); }
+  .btn.primary { animation: btnBlink 1.4s ease-in-out infinite; }
+  @keyframes btnBlink {
+    0%, 50%, 100% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 0 16px color-mix(in srgb, var(--accent) 10%, transparent); }
+    25%, 75%      { box-shadow: 0 0 32px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent); }
+  }
+  .btn.secondary {
+    border-color: var(--dim); color: var(--dim);
+    box-shadow: none;
+    font-size: clamp(9px, 1.3vmin, 11px);
+    padding: clamp(8px, 1.4vmin, 12px) clamp(18px, 3vmin, 28px);
+    letter-spacing: 0.25em; margin-top: clamp(12px, 2vmin, 20px);
+    animation: none;
+  }
+  .btn.secondary:hover {
+    border-color: var(--ink); color: var(--ink); background: transparent;
+  }
+
+  .sound-toggle {
+    position: absolute;
+    top: clamp(10px, 2vmin, 18px); right: clamp(10px, 2vmin, 18px);
+    width: clamp(32px, 5vmin, 40px); height: clamp(32px, 5vmin, 40px);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bg-0) 80%, transparent);
+    border: 1px solid var(--accent); color: var(--accent);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 70;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent);
+    transition: transform 0.15s; font-size: 18px;
+  }
+  .sound-toggle:active { transform: scale(0.92); }
+  .sound-toggle.muted { color: var(--dim); border-color: var(--dim); box-shadow: none; }
+
+  .gameover .score-final {
+    font-family: var(--font-shade);
+    font-size: clamp(56px, 16vmin, 160px);
+    color: var(--ink);
+    text-shadow:
+      0 0 32px var(--accent2),
+      4px 0 0 color-mix(in srgb, var(--accent) 80%, transparent),
+      -4px 0 0 color-mix(in srgb, var(--accent2) 80%, transparent);
+    line-height: 0.9; margin: 8px 0;
+    transform: rotate(-2deg);
+  }
+  .gameover .score-label {
+    font-family: var(--font-marker);
+    font-size: clamp(20px, 4vmin, 32px);
+    letter-spacing: 0.05em;
+    color: var(--accent); text-transform: uppercase;
+    text-shadow: 3px 3px 0 var(--bg-0), 0 0 16px var(--accent);
+    transform: rotate(-3deg);
+  }
+  .gameover .reached-stage {
+    margin-top: 4px;
+    font-family: var(--font-arcade);
+    font-size: clamp(9px, 1.3vmin, 11px);
+    letter-spacing: 0.3em;
+    color: var(--accent2); text-transform: uppercase;
+    text-shadow: 0 0 10px var(--accent2);
+  }
+  .gameover .best {
+    margin-top: 8px;
+    font-family: var(--font-arcade);
+    font-size: clamp(9px, 1.3vmin, 11px);
+    letter-spacing: 0.2em;
+    color: #ffb800; text-transform: uppercase;
+  }
+  .gameover .new-best {
+    color: var(--accent); text-shadow: 0 0 12px var(--accent);
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.08); }
+  }
+  .unlock-toast {
+    margin-top: 16px; padding: 10px 20px;
+    border: 1px solid #b6ff3c; border-radius: 999px;
+    color: #b6ff3c;
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 10px);
+    letter-spacing: 0.3em; text-transform: uppercase;
+    box-shadow: 0 0 16px color-mix(in srgb, #b6ff3c 40%, transparent);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  #stage.shake { animation: shake 0.3s; }
+  #stage.shake-big { animation: shakeBig 0.5s; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20%      { transform: translate(-6px, 4px); }
+    40%      { transform: translate(6px, -4px); }
+    60%      { transform: translate(-4px, -2px); }
+    80%      { transform: translate(4px, 2px); }
+  }
+  @keyframes shakeBig {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    15%      { transform: translate(-12px, 8px) rotate(-1deg); }
+    30%      { transform: translate(12px, -8px) rotate(1deg); }
+    45%      { transform: translate(-10px, -4px) rotate(-0.5deg); }
+    60%      { transform: translate(10px, 4px) rotate(0.5deg); }
+    75%      { transform: translate(-6px, -3px) rotate(-0.3deg); }
+    90%      { transform: translate(6px, 3px) rotate(0.3deg); }
+  }
+
+  .press-start {
+    position: absolute;
+    bottom: clamp(20px, 4vmin, 40px);
+    left: 50%; transform: translateX(-50%);
+    font-family: var(--font-arcade);
+    font-size: clamp(8px, 1.2vmin, 10px);
+    letter-spacing: 0.4em; color: var(--accent2);
+    text-transform: uppercase;
+    text-shadow: 0 0 8px var(--accent2);
+    animation: pressBlink 1s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes pressBlink {
+    0%, 49%, 100% { opacity: 1; }
+    50%, 99%      { opacity: 0; }
+  }
+
+  /* Landscape — sized so 4x4 fits */
+  @media (min-aspect-ratio: 5/4) and (min-width: 720px) {
+    .play {
+      flex-direction: row;
+      gap: clamp(20px, 3.5vmin, 50px);
+      padding: 0 clamp(20px, 4vmin, 60px);
+    }
+    .prompt-area {
+      flex: 1 1 0; width: auto; max-width: 45%;
+    }
+    .prompt {
+      font-size: clamp(44px, 8vmin, 110px);
+    }
+    .grid-wrap {
+      flex: 0 1 auto; width: auto; height: 100%;
+    }
+    .modifier-banner { font-size: clamp(48px, 10vmin, 120px); }
+    .mod-tag { top: clamp(40px, 6vmin, 60px); }
+  }
+
+  @media (max-height: 500px) and (orientation: portrait) {
+    :root { --pad: 8px; --hud-h: 48px; }
+  }
+
+  @supports (padding: max(0px)) {
+    #stage {
+      padding-left: max(var(--pad), env(safe-area-inset-left));
+      padding-right: max(var(--pad), env(safe-area-inset-right));
+      padding-top: max(var(--pad), env(safe-area-inset-top));
+      padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bg-floor::before, .bg-stars span, .marquee-track,
+    .logo, .mode-pill, .btn.primary, .press-start, .flame,
+    .tile::after, .prompt, .jinx-tag {
+      animation: none !important;
+    }
+  }
+</style>
+</head>
+<body data-theme="synthwave">
+
+<div class="bg-deep"></div>
+<div class="bg-floor"></div>
+<div class="bg-graffiti" id="bgGraffiti"></div>
+<div class="bg-stars" id="bgStars"></div>
+
+<div class="cabinet"><div class="br1"></div><div class="br2"></div></div>
+
+<div id="stage">
+  <div class="hud">
+    <div class="stat">
+      <span class="label">Score</span>
+      <span class="value" id="score">0</span>
+    </div>
+    <div class="center-stack">
+      <div class="mode-pill" id="modePill">ENDLESS</div>
+      <div class="stage-chip" id="stageChip">
+        <div class="stage-chip-row">
+          <span>Stage <span class="stage-num" id="stageNum">1</span></span>
+          <div class="stage-bar" id="stageBar"><div class="stage-fill" id="stageFill"></div></div>
+        </div>
+        <span class="micro" id="stageMicro">2×2 · 4 colors · 0/50</span>
+      </div>
+      <span class="mega-indicator" id="megaIndicator">★ MEGA TAP! ★</span>
+    </div>
+    <div class="stat right">
+      <span class="label" id="bestLabelTop">Best</span>
+      <span class="value gold" id="best">0</span>
+    </div>
+  </div>
+
+  <div class="play">
+    <div class="combo-glow" id="comboGlow"></div>
+
+    <div class="timer-ring" id="timerRing">
+      <svg viewBox="0 0 56 56">
+        <circle class="track" cx="28" cy="28" r="24"/>
+        <circle class="progress" id="timerProgress" cx="28" cy="28" r="24"/>
+      </svg>
+    </div>
+
+    <div class="mod-tag" id="modTag"></div>
+
+    <div class="prompt-area">
+      <div class="prompt" id="prompt" data-text="TAP">TAP</div>
+    </div>
+
+    <div class="grid-wrap">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="modifier-banner" id="banner"></div>
+    <div class="stageup-banner" id="stageupBanner">
+      <div class="su-line1">Stage Complete</div>
+      <div class="su-stage" id="suStage">2</div>
+      <div class="su-grid-info" id="suGridInfo">2×3 · 6 COLORS</div>
+      <div class="su-sub" id="suSub">More chaos incoming!</div>
+    </div>
+    <div class="swap-banner" id="swapBanner">
+      <div class="sw-line" id="swLine">NEW COLORS!</div>
+    </div>
+    <div class="milestone-flash" id="milestone"></div>
+    <div class="countdown" id="countdown">GO!</div>
+    <div class="wow-splash" id="wowSplash"><div class="wow-text" id="wowText">WOW!</div></div>
+  </div>
+
+  <div class="screen" id="startScreen">
+    <div class="marquee">
+      <div class="marquee-track">★ NEON TAP ★ JINX MODE ★ 4 STAGES ★ 50→30→10→100 TAPS ★ COLORS SWAP EVERY 25 ★ WILD TILES ★ RAINBOW SURPRISES ★ MEGA TAPS ★ DAILY CHALLENGE ★ </div>
+    </div>
+
+    <div class="logo">NEON<br>TAP</div>
+    <div class="jinx-tag">// jinx mode</div>
+    <div class="tag" id="startTag">Match · Survive · Chaos</div>
+
+    <div class="demo-row">
+      <div class="demo-tile"></div>
+      <div class="demo-tile"></div>
+      <div class="demo-tile"></div>
+      <div class="demo-tile"></div>
+      <div class="demo-tile"></div>
+      <div class="demo-tile"></div>
+    </div>
+
+    <div class="streak-chip" id="streakChip" style="display:none;">
+      <span class="flame">🔥</span>
+      <span id="streakText">0 day streak</span>
+    </div>
+
+    <div class="mode-toggle">
+      <button id="modeEndless" class="active">Endless</button>
+      <button id="modeDaily">Daily</button>
+    </div>
+
+    <div class="theme-row" id="themeRow"></div>
+
+    <button class="btn primary" id="startBtn">Press Start</button>
+
+    <div class="press-start">▶ Insert Coin to Continue ◀</div>
+  </div>
+
+  <div class="screen gameover hidden" id="overScreen">
+    <div class="score-label" id="finalLabel">Game Over!</div>
+    <div class="score-final" id="finalScore">0</div>
+    <div class="reached-stage" id="reachedStage">Stage 1 · 4 colors</div>
+    <div class="best" id="bestLabel">Best · 0</div>
+    <div class="unlock-toast" id="unlockToast" style="display:none;"></div>
+    <button class="btn primary" id="retryBtn">Retry</button>
+    <button class="btn secondary" id="menuBtn">Menu</button>
+  </div>
+</div>
+
+<button class="sound-toggle" id="soundToggle" aria-label="Toggle sound">🔊</button>
+
+<div class="glitch-overlay" id="glitchOverlay"></div>
+<div class="bg-vignette"></div>
+<div class="bg-scan"></div>
+
+<script>
+(() => {
+  // ============================================================
+  // AUDIO
+  // ============================================================
+  let audioCtx = null, masterGain = null, compressor = null;
+  let soundEnabled = true;
+
+  function loadSoundPref() {
+    try { const v = localStorage.getItem('neonTap_sound'); if (v === '0') soundEnabled = false; } catch(e) {}
+  }
+  function saveSoundPref() { try { localStorage.setItem('neonTap_sound', soundEnabled ? '1' : '0'); } catch(e) {} }
+  loadSoundPref();
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        audioCtx = new Ctx();
+        compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -18;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.1;
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+        masterGain.connect(compressor);
+        compressor.connect(audioCtx.destination);
+      } catch(e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function tone(freq, dur=0.08, type='square', vol=0.4) {
+    const ctx = ensureAudio(); if (!ctx || !masterGain) return;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(); osc.stop(ctx.currentTime + dur + 0.02);
+  }
+  function thickBeep(freq, dur=0.12, vol=0.5) {
+    tone(freq, dur, 'square', vol * 0.6);
+    tone(freq, dur, 'sine',   vol * 0.7);
+    tone(freq * 2, dur * 0.7, 'triangle', vol * 0.25);
+  }
+  function chord(freqs, dur=0.18, vol=0.45) {
+    freqs.forEach((f, i) => setTimeout(() => thickBeep(f, dur, vol), i * 30));
+  }
+  function buzz() {
+    const ctx = ensureAudio(); if (!ctx || !masterGain) return;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.35);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(); osc.stop(ctx.currentTime + 0.4);
+    tone(80, 0.15, 'square', 0.35);
+  }
+  function thump(freq=80, dur=0.25, vol=0.6) {
+    const ctx = ensureAudio(); if (!ctx || !masterGain) return;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 2, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.5, ctx.currentTime + dur);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(); osc.stop(ctx.currentTime + dur + 0.02);
+  }
+  function tapSfx(baseFreq) {
+    chord([baseFreq, baseFreq * 1.25, baseFreq * 1.5], 0.13, 0.5);
+    thump(80, 0.12, 0.35);
+  }
+  function fanfare() { chord([523, 659, 784, 1047], 0.28, 0.5); thump(120, 0.3, 0.5); }
+  function stageUpFanfare() {
+    // Bigger fanfare — multi-stage
+    chord([523, 659, 784, 1047, 1318], 0.32, 0.55);
+    setTimeout(() => chord([784, 988, 1318, 1568], 0.28, 0.55), 220);
+    setTimeout(() => chord([1047, 1318, 1568, 2093], 0.32, 0.55), 440);
+    thump(80, 0.5, 0.7);
+    setTimeout(() => thump(120, 0.4, 0.6), 300);
+  }
+  function swapSfx() {
+    chord([784, 988, 1175], 0.18, 0.5);
+    setTimeout(() => chord([988, 1175, 1397], 0.16, 0.5), 100);
+    thump(100, 0.3, 0.5);
+  }
+  function megaSfx() {
+    chord([784, 988, 1175, 1568, 1976], 0.2, 0.6);
+    setTimeout(() => thump(60, 0.4, 0.7), 100);
+  }
+  function rainbowSfx() {
+    // Ascending arpeggio for rainbow tile
+    [523, 659, 784, 988, 1175, 1397].forEach((f, i) => {
+      setTimeout(() => tone(f, 0.08, 'triangle', 0.4), i * 40);
+    });
+  }
+  function startBeep() { chord([440, 554, 659], 0.18, 0.5); }
+  function readyBeep() { tone(440, 0.2, 'square', 0.45); }
+  function goBeep()    { tone(880, 0.25, 'square', 0.5); thump(110, 0.2, 0.5); }
+  function vibrate(p)  { if ('vibrate' in navigator) try { navigator.vibrate(p); } catch(e) {} }
+
+  // ============================================================
+  // BG ELEMENTS
+  // ============================================================
+  function spawnStars() {
+    const c = document.getElementById('bgStars'); if (!c) return;
+    for (let i = 0; i < 30; i++) {
+      const s = document.createElement('span');
+      s.style.left = (Math.random() * 100) + '%';
+      s.style.animationDuration = (12 + Math.random() * 18) + 's';
+      s.style.animationDelay = (-Math.random() * 25) + 's';
+      const sz = 1 + Math.random() * 2;
+      s.style.width = sz + 'px'; s.style.height = sz + 'px';
+      c.appendChild(s);
+    }
+  }
+
+  const GRAFFITI_TEXTS = ['BOOM!', 'POW!', 'ZAP!', 'BANG!', 'KAPOW!', 'WHAM!', 'SMASH!',
+    '★', '✗', '!!!', '???', 'OOPS', 'WOW', 'YEAH!', 'GO!', '<3', 'XOXO', '#@!', 'HA!'];
+
+  function spawnGraffiti() {
+    const c = document.getElementById('bgGraffiti'); if (!c) return;
+    const text = GRAFFITI_TEXTS[Math.floor(Math.random() * GRAFFITI_TEXTS.length)];
+    const palette = ['#ff1493','#00e5ff','#b6ff3c','#ffb800','#b967ff','#ff6b00'];
+    const hex = palette[Math.floor(Math.random() * palette.length)];
+    const el = document.createElement('div');
+    el.className = 'graffiti';
+    el.textContent = text;
+    el.style.color = hex;
+    el.style.textShadow = `2px 2px 0 #000, 0 0 12px ${hex}`;
+    el.style.fontSize = (24 + Math.random() * 36) + 'px';
+    el.style.left = (Math.random() * 80 + 10) + '%';
+    el.style.top = (Math.random() * 80 + 10) + '%';
+    el.style.transform = `rotate(${Math.random() * 60 - 30}deg)`;
+    c.appendChild(el);
+    el.animate([
+      { opacity: 0, transform: `rotate(${Math.random()*60-30}deg) scale(0.3) translateY(20px)` },
+      { opacity: 0.45, transform: `rotate(${Math.random()*60-30}deg) scale(1.1) translateY(0)`, offset: 0.2 },
+      { opacity: 0.4, transform: `rotate(${Math.random()*60-30}deg) scale(1) translateY(-10px)`, offset: 0.7 },
+      { opacity: 0, transform: `rotate(${Math.random()*60-30}deg) scale(0.9) translateY(-40px)` }
+    ], { duration: 2400, easing: 'ease-out' });
+    setTimeout(() => el.remove(), 2500);
+  }
+
+  function fireGlitch() {
+    const o = document.getElementById('glitchOverlay');
+    o.classList.remove('fire'); void o.offsetWidth; o.classList.add('fire');
+  }
+
+  // ============================================================
+  // SEEDED RNG
+  // ============================================================
+  function mulberry32(seed) {
+    return function() {
+      let t = seed += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function todaySeed() { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate(); }
+  function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+  // ============================================================
+  // COLOR POOL — 20 wild neon colors, picked from for each stage swap.
+  // First 4 are the "stable" anchors that stage 1 always starts with.
+  // ============================================================
+  const COLOR_POOL = [
+    { id: 1,  name: 'PINK',     hex: '#ff1493', tone: 587 },
+    { id: 2,  name: 'CYAN',     hex: '#00e5ff', tone: 784 },
+    { id: 3,  name: 'LIME',     hex: '#b6ff3c', tone: 880 },
+    { id: 4,  name: 'AMBER',    hex: '#ffb800', tone: 698 },
+    { id: 5,  name: 'VIOLET',   hex: '#b967ff', tone: 622 },
+    { id: 6,  name: 'ORANGE',   hex: '#ff6b00', tone: 740 },
+    { id: 7,  name: 'MINT',     hex: '#00ff9f', tone: 932 },
+    { id: 8,  name: 'ROSE',     hex: '#ff5577', tone: 659 },
+    { id: 9,  name: 'SKY',      hex: '#4d9fff', tone: 831 },
+    { id: 10, name: 'GOLD',     hex: '#ffd700', tone: 1047 },
+    { id: 11, name: 'TEAL',     hex: '#1de9b6', tone: 988 },
+    { id: 12, name: 'CORAL',    hex: '#ff7f50', tone: 762 },
+    { id: 13, name: 'INDIGO',   hex: '#6c5ce7', tone: 554 },
+    { id: 14, name: 'NEON',     hex: '#39ff14', tone: 1175 },
+    { id: 15, name: 'CRIMSON',  hex: '#dc143c', tone: 622 },
+    { id: 16, name: 'AQUA',     hex: '#00fff5', tone: 1108 },
+    { id: 17, name: 'LEMON',    hex: '#fff44f', tone: 1397 },
+    { id: 18, name: 'PEACH',    hex: '#ffb07c', tone: 698 },
+    { id: 19, name: 'PLUM',     hex: '#dda0dd', tone: 740 },
+    { id: 20, name: 'JADE',     hex: '#00d68f', tone: 988 },
+  ];
+
+  // ============================================================
+  // STAGE CONFIG
+  // ============================================================
+  const STAGES = [
+    { num: 1, taps: 50,  cols: 2, rows: 2, colors: 4,  empties: 0 },
+    { num: 2, taps: 30,  cols: 2, rows: 3, colors: 6,  empties: 0 }, // 2x3 = 6 cells, 6 colors → exact
+    { num: 3, taps: 10,  cols: 3, rows: 3, colors: 9,  empties: 0 }, // 3x3 = 9 cells, 9 colors → exact
+    { num: 4, taps: 100, cols: 4, rows: 4, colors: 12, empties: 4 }, // 4x4 = 16 cells, 12 colors, 4 empty
+  ];
+
+  const REARRANGE_EVERY = 10; // shuffle tiles every 10 correct
+  const SWAP_EVERY      = 25; // swap colors every 25 correct
+
+  const MODIFIERS = [
+    { key: 'invert',  name: 'INVERT', desc: 'Tap any EXCEPT the color' },
+    { key: 'liar',    name: 'LIAR',   desc: 'Match the WORD, ignore ink' },
+    { key: 'shadow',  name: 'SHADOW', desc: 'Tiles fade — match by memory' },
+    { key: 'mirror',  name: 'MIRROR', desc: 'Tiles flipped left/right' },
+    { key: 'shuffle', name: 'SHUFFLE',desc: 'Tiles re-arranged' },
+  ];
+  const THEMES = [
+    { key: 'synthwave', name: 'Synthwave',  req: 0 },
+    { key: 'vapor',     name: 'Vapor',      req: 50 },
+    { key: 'toxic',     name: 'Toxic',      req: 150 },
+    { key: 'blood',     name: 'Blood Moon', req: 400 },
+    { key: 'mono',      name: 'Mono',       req: 1000 },
+  ];
+
+  const WOW_PHRASES = ['WOW!', 'SLAY!', 'INSANE!', 'NICE!', 'BOOM!', 'YEAH!', 'POW!', 'KABOOM!', 'CRUSHED IT!', 'FIRE!', 'SAVAGE!', 'ZAP!'];
+  const SWAP_PHRASES = ['NEW COLORS!', 'SHUFFLE UP!', 'MIX IT UP!', 'CHAOS!', 'FRESH PAINT!', 'REMIX!'];
+
+  // ============================================================
+  // STATE
+  // ============================================================
+  const state = {
+    mode: 'endless',
+    playing: false,
+    score: 0, best: 0,
+    stageIdx: 0,             // 0-based index into STAGES
+    tapsThisStage: 0,        // correct taps within this stage
+    totalCorrect: 0,
+    activeColors: [],        // current color objects in play (4-12)
+    target: null, promptDisplay: null, promptInk: null,
+    activeMod: null,
+    surpriseTileIdx: -1,     // index of surprise tile if any
+    surpriseType: null,      // 'rainbow' | 'wild' | null
+    phantomPrompt: false,    // prompt color not in grid
+    phantomColor: null,
+    roundStart: 0, roundDuration: 0, rafId: null,
+    combo: 0, totalRounds: 0,
+    seedRng: null,
+    tileOrder: [],
+    unlocked: ['synthwave'], currentTheme: 'synthwave',
+    streak: 0, lastPlayed: null,
+    dailyDone: false, dailyScoreToday: 0,
+    bestStage: 1,
+    megaTapActive: false,
+    markerPrompt: false,
+  };
+
+  // ============================================================
+  // DOM
+  // ============================================================
+  const stage      = document.getElementById('stage');
+  const promptEl   = document.getElementById('prompt');
+  const grid       = document.getElementById('grid');
+  const scoreEl    = document.getElementById('score');
+  const bestEl     = document.getElementById('best');
+  const bestLabelTop = document.getElementById('bestLabelTop');
+  const stageNumEl = document.getElementById('stageNum');
+  const stageBar   = document.getElementById('stageBar');
+  const stageFill  = document.getElementById('stageFill');
+  const stageMicro = document.getElementById('stageMicro');
+  const timerRing  = document.getElementById('timerRing');
+  const timerProg  = document.getElementById('timerProgress');
+  const startScreen= document.getElementById('startScreen');
+  const overScreen = document.getElementById('overScreen');
+  const finalScore = document.getElementById('finalScore');
+  const finalLabel = document.getElementById('finalLabel');
+  const reachedStage = document.getElementById('reachedStage');
+  const bestLabel  = document.getElementById('bestLabel');
+  const startBtn   = document.getElementById('startBtn');
+  const retryBtn   = document.getElementById('retryBtn');
+  const menuBtn    = document.getElementById('menuBtn');
+  const modePill   = document.getElementById('modePill');
+  const modeEndless= document.getElementById('modeEndless');
+  const modeDaily  = document.getElementById('modeDaily');
+  const themeRow   = document.getElementById('themeRow');
+  const banner     = document.getElementById('banner');
+  const stageupBanner = document.getElementById('stageupBanner');
+  const suStage    = document.getElementById('suStage');
+  const suGridInfo = document.getElementById('suGridInfo');
+  const suSub      = document.getElementById('suSub');
+  const swapBanner = document.getElementById('swapBanner');
+  const swLine     = document.getElementById('swLine');
+  const modTag     = document.getElementById('modTag');
+  const milestone  = document.getElementById('milestone');
+  const streakChip = document.getElementById('streakChip');
+  const streakText = document.getElementById('streakText');
+  const unlockToast= document.getElementById('unlockToast');
+  const startTag   = document.getElementById('startTag');
+  const comboGlow  = document.getElementById('comboGlow');
+  const countdownEl= document.getElementById('countdown');
+  const wowSplash  = document.getElementById('wowSplash');
+  const wowText    = document.getElementById('wowText');
+  const megaIndicator = document.getElementById('megaIndicator');
+  const soundToggleBtn = document.getElementById('soundToggle');
+
+  const RING_CIRC = 2 * Math.PI * 24;
+
+  // ============================================================
+  // PERSISTENCE
+  // ============================================================
+  function load() {
+    try {
+      const data = JSON.parse(localStorage.getItem('neonTap_v5') || '{}');
+      state.best         = data.best || 0;
+      state.bestStage    = data.bestStage || 1;
+      state.unlocked     = data.unlocked || ['synthwave'];
+      state.currentTheme = data.currentTheme || 'synthwave';
+      state.streak       = data.streak || 0;
+      state.lastPlayed   = data.lastPlayed || null;
+      state.dailyDone    = data.dailyDate === todayKey();
+      state.dailyScoreToday = state.dailyDone ? (data.dailyScoreToday || 0) : 0;
+      if (state.lastPlayed) {
+        const last = new Date(state.lastPlayed);
+        const now  = new Date();
+        const dayMs = 86400000;
+        const diffDays = Math.floor((now.setHours(0,0,0,0) - last.setHours(0,0,0,0)) / dayMs);
+        if (diffDays > 1) state.streak = 0;
+      }
+    } catch(e) {}
+  }
+  function save() {
+    try {
+      localStorage.setItem('neonTap_v5', JSON.stringify({
+        best: state.best, bestStage: state.bestStage,
+        unlocked: state.unlocked, currentTheme: state.currentTheme,
+        streak: state.streak, lastPlayed: state.lastPlayed,
+        dailyDate: state.dailyDone ? todayKey() : null,
+        dailyScoreToday: state.dailyScoreToday,
+      }));
+    } catch(e) {}
+  }
+  function recordPlay() {
+    const today = todayKey();
+    if (state.lastPlayed !== today) {
+      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+      const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`;
+      if (state.lastPlayed === yKey) state.streak += 1; else state.streak = 1;
+      state.lastPlayed = today;
+    }
+    save();
+  }
+
+  function applyTheme(key) {
+    document.body.dataset.theme = key;
+    state.currentTheme = key;
+    save();
+    renderThemeRow();
+  }
+  function renderThemeRow() {
+    themeRow.innerHTML = '';
+    THEMES.forEach(t => {
+      const chip = document.createElement('div');
+      chip.className = 'theme-chip';
+      chip.dataset.key = t.key;
+      const isUnlocked = state.unlocked.includes(t.key) || state.best >= t.req;
+      if (!isUnlocked) {
+        chip.classList.add('locked'); chip.dataset.req = `${t.req}+`;
+      } else {
+        if (!state.unlocked.includes(t.key)) state.unlocked.push(t.key);
+        chip.addEventListener('click', () => applyTheme(t.key));
+      }
+      if (state.currentTheme === t.key) chip.classList.add('selected');
+      chip.title = t.name;
+      themeRow.appendChild(chip);
+    });
+  }
+  function checkUnlocks(prevBest) {
+    const newly = THEMES.filter(t => state.best >= t.req && prevBest < t.req && !state.unlocked.includes(t.key));
+    newly.forEach(t => state.unlocked.push(t.key));
+    return newly;
+  }
+
+  // Difficulty: per-stage, per-tap. Faster on later stages.
+  function durationFor() {
+    const stageCfg = STAGES[state.stageIdx];
+    const stageBase = 1700 - (state.stageIdx * 180);  // S1=1700, S2=1520, S3=1340, S4=1160
+    const tapDecay = stageBase * Math.pow(0.985, state.tapsThisStage);
+    return Math.max(380, tapDecay);
+  }
+
+  // ============================================================
+  // EFFECTS
+  // ============================================================
+  function chaosExplosion(x, y, hex, scale=1) {
+    const totalCount = Math.floor(20 * scale);
+    for (let i = 0; i < totalCount; i++) {
+      const p = document.createElement('div');
+      const k = Math.random();
+      p.className = 'particle ' + (k < 0.5 ? 'dot' : k < 0.85 ? 'spark' : 'chunk');
+      p.style.background = hex;
+      p.style.boxShadow = `0 0 8px ${hex}`;
+      p.style.left = x + 'px'; p.style.top = y + 'px';
+      stage.appendChild(p);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = (30 + Math.random() * 100) * scale;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - Math.random() * 20;
+      const rot = (Math.random() - 0.5) * 720;
+      p.animate([
+        { transform: `translate(-50%, -50%) scale(1) rotate(0)`, opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0) rotate(${rot}deg)`, opacity: 0 }
+      ], { duration: 600 + Math.random() * 400, easing: 'cubic-bezier(0.2,0.8,0.2,1)' });
+      setTimeout(() => p.remove(), 1100);
+    }
+  }
+  function rainbowExplosion(x, y) {
+    const colors = ['#ff0080', '#ff8c00', '#ffd700', '#00ff80', '#00d4ff', '#b967ff'];
+    colors.forEach((c, i) => setTimeout(() => chaosExplosion(x, y, c, 1.2), i * 30));
+  }
+  function floatPoints(x, y, value, color, mega=false) {
+    const f = document.createElement('div');
+    f.className = 'float-points' + (mega ? ' mega' : '');
+    f.textContent = (mega ? '★ +' : '+') + value + (mega ? ' ★' : '');
+    f.style.left = x + 'px'; f.style.top = y + 'px';
+    if (color && !mega) { f.style.color = color; f.style.textShadow = `0 0 16px ${color}`; }
+    stage.appendChild(f);
+    setTimeout(() => f.remove(), 1300);
+  }
+  function shake(big=false) {
+    stage.classList.remove('shake', 'shake-big');
+    void stage.offsetWidth;
+    stage.classList.add(big ? 'shake-big' : 'shake');
+  }
+  function bumpScore() {
+    scoreEl.classList.remove('bump'); void scoreEl.offsetWidth;
+    scoreEl.classList.add('bump');
+  }
+  function showBanner(text, color) {
+    banner.textContent = text;
+    if (color) banner.style.color = color;
+    banner.classList.remove('show'); void banner.offsetWidth;
+    banner.classList.add('show');
+  }
+  function showCountdown(text) {
+    countdownEl.textContent = text;
+    countdownEl.classList.remove('show'); void countdownEl.offsetWidth;
+    countdownEl.classList.add('show');
+  }
+  function showWow(phrase) {
+    wowText.textContent = phrase;
+    wowSplash.classList.remove('show'); void wowSplash.offsetWidth;
+    wowSplash.classList.add('show');
+  }
+  function showSwapBanner(phrase) {
+    swLine.textContent = phrase;
+    swapBanner.classList.remove('show'); void swapBanner.offsetWidth;
+    swapBanner.classList.add('show');
+  }
+  function flashMilestone(huge=false) {
+    milestone.classList.remove('active','huge'); void milestone.offsetWidth;
+    if (huge) milestone.classList.add('huge');
+    milestone.classList.add('active');
+  }
+  function updateComboGlow() {
+    comboGlow.classList.remove('lvl1','lvl2','lvl3');
+    if (state.combo >= 15)      comboGlow.classList.add('lvl3');
+    else if (state.combo >= 8)  comboGlow.classList.add('lvl2');
+    else if (state.combo >= 3)  comboGlow.classList.add('lvl1');
+  }
+
+  function rng() { return state.seedRng ? state.seedRng() : Math.random(); }
+  function isLandscape() {
+    return window.innerWidth >= 720 && window.innerWidth / window.innerHeight >= 5/4;
+  }
+
+  // ============================================================
+  // COLOR SELECTION
+  // ============================================================
+  function pickInitialColors(n) {
+    // Stage 1 always uses the first 4 anchor colors (pink, cyan, lime, amber).
+    // Other stages: start with anchors + add fresh wild colors.
+    const anchors = COLOR_POOL.slice(0, 4);
+    if (n <= 4) return anchors.slice(0, n);
+    const remaining = COLOR_POOL.slice(4);
+    // Shuffle remaining and pick (n - 4)
+    const shuffled = [...remaining];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return [...anchors, ...shuffled.slice(0, n - 4)];
+  }
+
+  // Mid-stage color swap: keep ~half the current colors, replace the rest with
+  // wild ones not currently in play.
+  function swapColors() {
+    const currentIds = state.activeColors.map(c => c.id);
+    const n = state.activeColors.length;
+    const keepCount = Math.ceil(n / 2);
+    // Pick which ones to keep (random)
+    const shuffledCurrent = [...state.activeColors];
+    for (let i = shuffledCurrent.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledCurrent[i], shuffledCurrent[j]] = [shuffledCurrent[j], shuffledCurrent[i]];
+    }
+    const kept = shuffledCurrent.slice(0, keepCount);
+    const keptIds = kept.map(c => c.id);
+
+    // Pick new colors not currently in play
+    const available = COLOR_POOL.filter(c => !keptIds.includes(c.id));
+    const shuffledAvail = [...available];
+    for (let i = shuffledAvail.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledAvail[i], shuffledAvail[j]] = [shuffledAvail[j], shuffledAvail[i]];
+    }
+    const fresh = shuffledAvail.slice(0, n - keepCount);
+
+    state.activeColors = [...kept, ...fresh];
+    return { fresh: fresh.map(c => c.id) };
+  }
+
+  // ============================================================
+  // GRID
+  // ============================================================
+  function getStageCfg() { return STAGES[state.stageIdx]; }
+
+  function buildGrid(options = {}) {
+    const { animateNew = false, newColorIds = [], colorSwap = false } = options;
+    const cfg = getStageCfg();
+    const cols = cfg.cols;
+    const rows = cfg.rows;
+    const cellsTotal = cols * rows;
+    const empties = cfg.empties;
+
+    grid.style.setProperty('--cols', cols);
+    grid.style.setProperty('--rows', rows);
+
+    // Cell plan: distribute empties symmetrically for 4x4 case
+    const cellPlan = new Array(cellsTotal).fill('tile');
+    if (empties === 4 && cols === 4 && rows === 4) {
+      // Place 4 empties at the four corners for a "plus-shape" grid
+      cellPlan[0] = 'empty';
+      cellPlan[3] = 'empty';
+      cellPlan[12] = 'empty';
+      cellPlan[15] = 'empty';
+    } else {
+      for (let i = 0; i < empties; i++) cellPlan[cellsTotal - 1 - i] = 'empty';
+    }
+
+    // Shuffle color order for visual freshness
+    const order = [...state.activeColors];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    state.tileOrder = order.map(c => c.id);
+
+    grid.innerHTML = '';
+    let colorIdx = 0;
+    cellPlan.forEach(kind => {
+      if (kind === 'empty') {
+        const empty = document.createElement('div');
+        empty.style.visibility = 'hidden';
+        grid.appendChild(empty);
+      } else {
+        const c = order[colorIdx++];
+        const t = document.createElement('div');
+        t.className = 'tile';
+        t.dataset.color = String(c.id);
+        t.style.setProperty('--tile-color', c.hex);
+        if (animateNew && newColorIds.includes(c.id)) {
+          t.classList.add('entering');
+          setTimeout(() => t.classList.remove('entering'), 750);
+        } else if (colorSwap && newColorIds.includes(c.id)) {
+          t.classList.add('color-swap');
+          setTimeout(() => t.classList.remove('color-swap'), 600);
+        }
+        t.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          handleTap(t);
+        });
+        grid.appendChild(t);
+      }
+    });
+
+    sizeGridReliably();
+  }
+
+  // Rearrange = shuffle existing tile positions without changing colors
+  function rearrangeGrid() {
+    const tiles = [...grid.children].filter(el => el.classList.contains('tile'));
+    const colorIds = tiles.map(t => Number(t.dataset.color));
+    for (let i = colorIds.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [colorIds[i], colorIds[j]] = [colorIds[j], colorIds[i]];
+    }
+    tiles.forEach((t, i) => {
+      const newId = colorIds[i];
+      const colorObj = COLOR_POOL.find(c => c.id === newId);
+      t.dataset.color = String(newId);
+      t.style.setProperty('--tile-color', colorObj.hex);
+      t.classList.add('shuffle-anim');
+      setTimeout(() => t.classList.remove('shuffle-anim'), 500);
+    });
+  }
+
+  // Live color swap with animation: keeps tile positions, swaps colors visually
+  function performColorSwap() {
+    const swapResult = swapColors();
+    const tiles = [...grid.children].filter(el => el.classList.contains('tile'));
+    // Re-assign colors to existing tiles
+    const order = [...state.activeColors];
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    tiles.forEach((t, i) => {
+      const c = order[i];
+      if (!c) return;
+      const wasMega = t.classList.contains('mega');
+      t.classList.remove('mega', 'rainbow', 'wild'); // clear surprises
+      t.dataset.color = String(c.id);
+      t.style.setProperty('--tile-color', c.hex);
+      t.classList.add('color-swap');
+      setTimeout(() => t.classList.remove('color-swap'), 600);
+    });
+    state.tileOrder = order.map(c => c.id);
+    return swapResult;
+  }
+
+  function sizeGrid() {
+    const cols = parseInt(grid.style.getPropertyValue('--cols'), 10) || 2;
+    const rows = parseInt(grid.style.getPropertyValue('--rows'), 10) || 2;
+    const ratio = cols / rows;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const landscape = isLandscape();
+
+    const hudEl = document.querySelector('.hud');
+    let hudH = hudEl ? hudEl.getBoundingClientRect().height : 0;
+    if (hudH < 40) hudH = 80;
+
+    const stageStyle = getComputedStyle(stage);
+    const padTop    = parseFloat(stageStyle.paddingTop)    || 20;
+    const padBottom = parseFloat(stageStyle.paddingBottom) || 20;
+    const padLeft   = parseFloat(stageStyle.paddingLeft)   || 20;
+    const padRight  = parseFloat(stageStyle.paddingRight)  || 20;
+
+    let availW, availH;
+    if (landscape) {
+      const sidePad = Math.max(40, vw * 0.04);
+      availW = (vw - sidePad * 2) * 0.55;
+      availH = vh - hudH - padTop - padBottom - 24;
+    } else {
+      const promptH = Math.min(140, vh * 0.16);
+      availW = vw - padLeft - padRight;
+      availH = vh - hudH - promptH - padTop - padBottom - 36;
+    }
+
+    availW = Math.max(220, Math.min(availW, 700));
+    availH = Math.max(220, Math.min(availH, 700));
+
+    let w = availW;
+    let h = w / ratio;
+    if (h > availH) {
+      h = availH;
+      w = h * ratio;
+    }
+    grid.style.width  = Math.round(w) + 'px';
+    grid.style.height = Math.round(h) + 'px';
+  }
+
+  function sizeGridReliably() {
+    sizeGrid();
+    requestAnimationFrame(() => {
+      sizeGrid();
+      setTimeout(sizeGrid, 50);
+      setTimeout(sizeGrid, 200);
+    });
+  }
+
+  // ============================================================
+  // STAGE ADVANCE
+  // ============================================================
+  function advanceStage() {
+    if (state.stageIdx >= STAGES.length - 1) {
+      // Past last stage — game continues with stage 4 looping until a wrong tap
+      state.tapsThisStage = 0;
+      flashMilestone();
+      fanfare();
+      state.score += 200;
+      scoreEl.textContent = state.score;
+      bumpScore();
+      return;
+    }
+
+    state.stageIdx += 1;
+    state.tapsThisStage = 0;
+    const cfg = getStageCfg();
+
+    // Build new color set for this stage
+    const prevIds = state.activeColors.map(c => c.id);
+    state.activeColors = pickInitialColors(cfg.colors);
+    const newIds = state.activeColors.filter(c => !prevIds.includes(c.id)).map(c => c.id);
+
+    if (state.stageIdx + 1 > state.bestStage) {
+      state.bestStage = state.stageIdx + 1;
+      save();
+    }
+
+    flashMilestone(true);
+    stageUpFanfare();
+    vibrate([80, 40, 100, 40, 120]);
+    shake(true);
+    fireGlitch();
+
+    suStage.textContent = cfg.num;
+    suGridInfo.textContent = `${cfg.cols}×${cfg.rows} · ${cfg.colors} COLORS`;
+    const subMsgs = ['More chaos incoming!', "Let's GO!", 'Stay sharp!', 'Get crazy!', "Don't blink!"];
+    suSub.textContent = subMsgs[Math.floor(rng() * subMsgs.length)];
+    stageupBanner.classList.remove('show');
+    void stageupBanner.offsetWidth;
+    stageupBanner.classList.add('show');
+
+    stageNumEl.textContent = cfg.num;
+    stageFill.style.width = '0%';
+    stageBar.classList.remove('almost');
+    updateStageMicro();
+
+    // Spawn graffiti chaos
+    for (let i = 0; i < 3; i++) setTimeout(spawnGraffiti, i * 150);
+
+    buildGrid({ animateNew: true, newColorIds: newIds });
+
+    state.score += 100 * cfg.num;
+    scoreEl.textContent = state.score;
+    bumpScore();
+  }
+
+  function updateStageMicro() {
+    const cfg = getStageCfg();
+    stageMicro.textContent = `${cfg.cols}×${cfg.rows} · ${cfg.colors} colors · ${state.tapsThisStage}/${cfg.taps}`;
+  }
+
+  // ============================================================
+  // ROUND
+  // ============================================================
+  function pickColor(exclude) {
+    const pool = exclude != null ? state.activeColors.filter(c => c.id !== exclude) : state.activeColors;
+    return pool[Math.floor(rng() * pool.length)];
+  }
+  function pickModifier() {
+    if (state.stageIdx === 0 && state.totalRounds < 5) return null;
+    const p = 0.22 + Math.min(0.18, state.stageIdx * 0.06);
+    if (rng() < p) return MODIFIERS[Math.floor(rng() * MODIFIERS.length)];
+    return null;
+  }
+
+  // Surprise events: randomized rainbow / wild / phantom prompt
+  function rollSurprises() {
+    state.surpriseTileIdx = -1;
+    state.surpriseType = null;
+    state.phantomPrompt = false;
+    state.phantomColor = null;
+
+    if (state.totalRounds < 4) return;
+
+    const r = rng();
+    // 5% rainbow tile
+    if (r < 0.05) {
+      state.surpriseType = 'rainbow';
+      state.surpriseTileIdx = Math.floor(rng() * state.activeColors.length);
+    }
+    // 4% wild tile
+    else if (r < 0.09) {
+      state.surpriseType = 'wild';
+      state.surpriseTileIdx = Math.floor(rng() * state.activeColors.length);
+    }
+    // 4% phantom prompt (color not in grid)
+    else if (r < 0.13) {
+      const currentIds = state.activeColors.map(c => c.id);
+      const available = COLOR_POOL.filter(c => !currentIds.includes(c.id));
+      if (available.length > 0) {
+        state.phantomPrompt = true;
+        state.phantomColor = available[Math.floor(rng() * available.length)];
+      }
+    }
+  }
+
+  function rollWowMoment() {
+    if (state.totalRounds < 4) return;
+    if (!state.megaTapActive && rng() < 0.06) {
+      state.megaTapActive = true;
+      megaIndicator.classList.add('show');
+      spawnGraffiti();
+      setTimeout(spawnGraffiti, 200);
+    }
+    if (rng() < 0.04) state.markerPrompt = true;
+    if (rng() < 0.06) fireGlitch();
+    if (rng() < 0.05) spawnGraffiti();
+  }
+
+  function setupRound() {
+    rollSurprises();
+    rollWowMoment();
+
+    // Pick target. If phantom, target is the "closest hue" — but for gameplay
+    // simplicity, ANY tap is correct on a phantom prompt round (with bonus pts).
+    if (state.phantomPrompt) {
+      state.target = state.phantomColor;
+      state.promptDisplay = state.phantomColor;
+      state.promptInk     = state.phantomColor;
+    } else {
+      state.target = pickColor();
+      state.promptDisplay = state.target;
+      state.promptInk     = state.target;
+    }
+    state.activeMod = pickModifier();
+    grid.classList.remove('mirror', 'shadow');
+
+    // Apply MEGA / surprise tile visuals
+    const tiles = [...grid.children].filter(el => el.classList.contains('tile'));
+    tiles.forEach(t => t.classList.remove('mega', 'rainbow', 'wild'));
+
+    if (state.megaTapActive && !state.phantomPrompt) {
+      const targetTile = tiles.find(t => Number(t.dataset.color) === state.target.id);
+      if (targetTile) targetTile.classList.add('mega');
+    }
+
+    if (state.surpriseTileIdx >= 0 && state.surpriseTileIdx < tiles.length) {
+      const surpriseTile = tiles[state.surpriseTileIdx];
+      if (state.surpriseType === 'rainbow') {
+        surpriseTile.classList.add('rainbow');
+      } else if (state.surpriseType === 'wild') {
+        surpriseTile.classList.add('wild');
+      }
+    }
+
+    if (state.activeMod) {
+      const m = state.activeMod;
+      modTag.textContent = `· ${m.name} · ${m.desc} ·`;
+      modTag.classList.add('visible');
+      if (m.key === 'liar') {
+        const inkColor = pickColor(state.target.id);
+        if (inkColor) state.promptInk = inkColor;
+      }
+      if (m.key === 'shadow')  grid.classList.add('shadow');
+      if (m.key === 'mirror')  grid.classList.add('mirror');
+      if (m.key === 'shuffle') {
+        const tilesNow = [...grid.children].filter(el => el.classList.contains('tile'));
+        const colorIds = tilesNow.map(t => Number(t.dataset.color));
+        for (let i = colorIds.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [colorIds[i], colorIds[j]] = [colorIds[j], colorIds[i]];
+        }
+        tilesNow.forEach((t, i) => {
+          const newId = colorIds[i];
+          const colorObj = COLOR_POOL.find(c => c.id === newId);
+          t.dataset.color = String(newId);
+          t.style.setProperty('--tile-color', colorObj.hex);
+          t.classList.add('shuffle-anim');
+          setTimeout(() => t.classList.remove('shuffle-anim'), 500);
+        });
+      }
+      showBanner(m.name, getComputedStyle(document.body).getPropertyValue('--accent').trim());
+    } else {
+      modTag.classList.remove('visible');
+    }
+
+    // Render prompt
+    promptEl.classList.remove('marker', 'phantom');
+    if (state.markerPrompt) promptEl.classList.add('marker');
+    if (state.phantomPrompt) promptEl.classList.add('phantom');
+
+    promptEl.classList.remove('swap-in');
+    void promptEl.offsetWidth;
+    promptEl.textContent = state.promptDisplay.name;
+    promptEl.dataset.text = state.promptDisplay.name;
+    if (state.markerPrompt) {
+      promptEl.style.color = '#b6ff3c';
+      promptEl.style.textShadow = '4px 4px 0 var(--bg-0), 0 0 24px #b6ff3c';
+    } else {
+      const inkHex = state.promptInk.hex;
+      promptEl.style.color = inkHex;
+      promptEl.style.textShadow = `0 0 20px ${inkHex}, 0 0 40px ${inkHex}`;
+    }
+    promptEl.classList.add('swap-in');
+
+    state.roundDuration = durationFor();
+    state.roundStart = performance.now();
+    timerRing.classList.add('active');
+    timerRing.classList.remove('urgent');
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+    state.rafId = requestAnimationFrame(tick);
+    tone(state.target.tone * 0.75, 0.05, 'square', 0.3);
+  }
+
+  function tick(now) {
+    if (!state.playing) return;
+    const elapsed = now - state.roundStart;
+    const frac = Math.min(1, elapsed / state.roundDuration);
+    timerProg.style.strokeDashoffset = (RING_CIRC * frac).toFixed(2);
+    if (frac > 0.7) timerRing.classList.add('urgent');
+    if (frac >= 1) { gameOver(false); return; }
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  function isCorrectTap(tile, tappedId) {
+    // Wild tile = always correct
+    if (tile.classList.contains('wild')) return true;
+    // Rainbow tile = always correct (it represents "any color")
+    if (tile.classList.contains('rainbow')) return true;
+    // Phantom prompt = any tap correct, but rainbow/wild already handled above
+    if (state.phantomPrompt) return true;
+
+    if (!state.activeMod) return tappedId === state.target.id;
+    const k = state.activeMod.key;
+    if (k === 'invert') return tappedId !== state.target.id;
+    if (k === 'liar')   return tappedId === state.promptDisplay.id;
+    return tappedId === state.target.id;
+  }
+
+  function handleTap(tile) {
+    if (!state.playing) return;
+    ensureAudio();
+
+    const tappedId = Number(tile.dataset.color);
+    const rect = tile.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const cx = rect.left - stageRect.left + rect.width / 2;
+    const cy = rect.top  - stageRect.top  + rect.height / 2;
+    const colorObj = COLOR_POOL.find(c => c.id === tappedId);
+    const colorHex = colorObj ? colorObj.hex : '#fff';
+
+    const wasRainbow = tile.classList.contains('rainbow');
+    const wasWild = tile.classList.contains('wild');
+    const wasMega = state.megaTapActive && !state.phantomPrompt;
+
+    if (isCorrectTap(tile, tappedId)) {
+      const elapsed = performance.now() - state.roundStart;
+      const speedBonus = Math.max(0, 1 - elapsed / state.roundDuration);
+      state.combo = Math.min(state.combo + 1, 30);
+      let points = Math.round(10 + speedBonus * 20 + state.combo * 2 + (state.stageIdx + 1) * 5);
+      if (state.activeMod) points = Math.round(points * 1.5);
+
+      // Special tile multipliers
+      if (wasRainbow) {
+        points *= 3;
+        rainbowSfx();
+        rainbowExplosion(cx, cy);
+        showWow('RAINBOW!');
+        vibrate([60, 30, 60, 30, 60]);
+        fireGlitch();
+      } else if (wasWild) {
+        points *= 2;
+        rainbowSfx();
+        chaosExplosion(cx, cy, '#ffffff', 1.6);
+        showWow('WILD!');
+        vibrate([50, 30, 80]);
+      } else if (state.phantomPrompt) {
+        points = Math.round(points * 1.5);
+        chaosExplosion(cx, cy, state.phantomColor.hex, 1.4);
+        showWow('GHOST!');
+        vibrate([40, 20, 60]);
+      } else if (wasMega) {
+        points *= 5;
+        state.megaTapActive = false;
+        megaIndicator.classList.remove('show');
+        showWow(WOW_PHRASES[Math.floor(Math.random() * WOW_PHRASES.length)]);
+        megaSfx();
+        chaosExplosion(cx, cy, '#ffb800', 2.2);
+        chaosExplosion(cx, cy, colorHex, 1.5);
+        shake(true);
+        vibrate([100, 50, 100, 50, 150]);
+        fireGlitch();
+      } else {
+        chaosExplosion(cx, cy, colorHex, state.combo >= 10 ? 1.5 : 1);
+        vibrate(state.combo >= 10 ? 30 : 15);
+      }
+
+      state.markerPrompt = false;
+      state.phantomPrompt = false;
+      state.surpriseTileIdx = -1;
+      state.surpriseType = null;
+
+      state.score += points;
+      state.totalRounds += 1;
+      state.tapsThisStage += 1;
+      state.totalCorrect += 1;
+
+      tile.classList.remove('flash');
+      void tile.offsetWidth;
+      tile.classList.add('flash');
+
+      floatPoints(cx, cy, points,
+        state.activeMod ? getComputedStyle(document.body).getPropertyValue('--accent').trim() : null,
+        wasMega || wasRainbow);
+      scoreEl.textContent = state.score;
+      bumpScore();
+      updateComboGlow();
+      updateStageMicro();
+
+      if (!wasRainbow && !wasWild) tapSfx(colorObj ? colorObj.tone : 660);
+
+      // Combo milestones
+      if (state.combo === 10 || state.combo === 20 || state.combo === 30) {
+        const phrases = ['ON FIRE!', 'UNREAL!', 'GODLIKE!'];
+        const idx = state.combo === 10 ? 0 : state.combo === 20 ? 1 : 2;
+        showWow(phrases[idx]);
+        spawnGraffiti();
+        thump(60, 0.5, 0.7);
+        vibrate([50, 30, 50]);
+      }
+
+      if (state.score > state.best) {
+        state.best = state.score;
+        bestEl.textContent = state.best;
+      }
+
+      const cfg = getStageCfg();
+
+      // Stage progress bar
+      const progress = state.tapsThisStage / cfg.taps;
+      stageFill.style.width = Math.min(100, progress * 100) + '%';
+      if (cfg.taps - state.tapsThisStage <= 5 && state.tapsThisStage < cfg.taps) {
+        stageBar.classList.add('almost');
+      } else {
+        stageBar.classList.remove('almost');
+      }
+
+      // Check stage completion
+      if (state.tapsThisStage >= cfg.taps) {
+        timerRing.classList.remove('active');
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        const isLast = state.stageIdx >= STAGES.length - 1;
+        setTimeout(() => {
+          advanceStage();
+          if (!isLast) {
+            // Show GO countdown after stage banner
+            setTimeout(() => {
+              showCountdown('GO!');
+              goBeep();
+              vibrate(40);
+              setTimeout(setupRound, 600);
+            }, 2000);
+          } else {
+            // Past final stage — keep playing
+            setTimeout(setupRound, 600);
+          }
+        }, 200);
+        return;
+      }
+
+      // Mid-stage events: rearrange every 10, swap colors every 25
+      const willRearrange = state.tapsThisStage > 0 && state.tapsThisStage % REARRANGE_EVERY === 0;
+      const willSwap = state.tapsThisStage > 0 && state.tapsThisStage % SWAP_EVERY === 0;
+
+      if (willSwap) {
+        // Stop timer briefly, do swap, show banner, then continue
+        timerRing.classList.remove('active');
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        setTimeout(() => {
+          performColorSwap();
+          showSwapBanner(SWAP_PHRASES[Math.floor(rng() * SWAP_PHRASES.length)]);
+          swapSfx();
+          fireGlitch();
+          vibrate([40, 30, 60]);
+          spawnGraffiti();
+          setTimeout(setupRound, 1100);
+        }, 300);
+        return;
+      }
+
+      if (willRearrange) {
+        // Quick shuffle, no banner
+        timerRing.classList.remove('active');
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        setTimeout(() => {
+          rearrangeGrid();
+          tone(660, 0.1, 'square', 0.4);
+          tone(880, 0.12, 'triangle', 0.3);
+          vibrate(25);
+          setTimeout(setupRound, 600);
+        }, 150);
+        return;
+      }
+
+      setTimeout(setupRound, wasMega || wasRainbow ? 600 : 90);
+    } else {
+      tile.classList.remove('wrong');
+      void tile.offsetWidth;
+      tile.classList.add('wrong');
+      shake(true); buzz();
+      vibrate([80, 40, 120]);
+      fireGlitch();
+      gameOver(true);
+    }
+  }
+
+  function gameOver(wrong) {
+    state.playing = false;
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+    timerRing.classList.remove('active');
+    modTag.classList.remove('visible');
+    comboGlow.classList.remove('lvl1','lvl2','lvl3');
+    megaIndicator.classList.remove('show');
+    state.megaTapActive = false;
+    state.markerPrompt = false;
+    state.phantomPrompt = false;
+    if (!wrong) { shake(true); buzz(); vibrate([80, 40, 120]); }
+
+    const prevBest = state.best;
+    const isNewBest = state.score > 0 && state.score >= prevBest;
+    if (isNewBest) state.best = state.score;
+
+    const unlockedNow = checkUnlocks(prevBest === state.best ? prevBest - 1 : prevBest);
+
+    if (state.mode === 'daily') {
+      state.dailyDone = true;
+      state.dailyScoreToday = Math.max(state.dailyScoreToday, state.score);
+      finalLabel.textContent = `Daily · ${todayKey()}`;
+    } else {
+      const failMsgs = ['Game Over!', 'REKT!', 'OOF!', 'You Died!', 'Womp Womp', 'Try Again!'];
+      finalLabel.textContent = failMsgs[Math.floor(Math.random() * failMsgs.length)];
+    }
+    save();
+
+    finalScore.textContent = state.score;
+    const cfg = getStageCfg();
+    reachedStage.textContent = `Stage ${cfg.num} · ${cfg.colors} colors · ${state.totalCorrect} taps`;
+    bestLabel.innerHTML = isNewBest && state.score > 0
+      ? `<span class="new-best">★ New Best · ${state.best}</span>`
+      : `Best · ${state.best}`;
+
+    if (unlockedNow.length > 0) {
+      const t = unlockedNow[0];
+      unlockToast.style.display = 'inline-block';
+      unlockToast.textContent = `Unlocked · ${t.name} theme`;
+      setTimeout(() => {
+        showWow('NEW THEME!');
+        for (let i = 0; i < 3; i++) setTimeout(spawnGraffiti, i * 200);
+      }, 500);
+    } else {
+      unlockToast.style.display = 'none';
+    }
+    setTimeout(() => overScreen.classList.remove('hidden'), 350);
+  }
+
+  function startGame() {
+    ensureAudio();
+    startBeep(); vibrate(30);
+    recordPlay();
+    state.playing = true;
+    state.score = 0; state.combo = 0;
+    state.totalRounds = 0; state.totalCorrect = 0;
+    state.stageIdx = 0; state.tapsThisStage = 0;
+    state.target = null; state.activeMod = null;
+    state.megaTapActive = false; state.markerPrompt = false;
+    state.phantomPrompt = false; state.surpriseTileIdx = -1;
+    state.activeColors = pickInitialColors(STAGES[0].colors);
+
+    scoreEl.textContent = '0';
+    stageNumEl.textContent = '1';
+    stageFill.style.width = '0%';
+    stageBar.classList.remove('almost');
+    updateStageMicro();
+    timerProg.style.strokeDashoffset = '0';
+    grid.classList.remove('mirror','shadow');
+    comboGlow.classList.remove('lvl1','lvl2','lvl3');
+    megaIndicator.classList.remove('show');
+
+    if (state.mode === 'daily') {
+      state.seedRng = mulberry32(todaySeed());
+      modePill.textContent = 'DAILY · ' + todayKey().slice(5);
+    } else {
+      state.seedRng = null;
+      modePill.textContent = 'ENDLESS';
+    }
+    bestLabelTop.textContent = state.mode === 'daily' ? "Today's Best" : 'Best';
+    bestEl.textContent = state.mode === 'daily' ? state.dailyScoreToday : state.best;
+
+    buildGrid();
+
+    startScreen.classList.add('hidden');
+    overScreen.classList.add('hidden');
+    setTimeout(() => {
+      showCountdown('READY');
+      readyBeep();
+      setTimeout(() => {
+        showCountdown('GO!');
+        goBeep(); vibrate(40);
+        setTimeout(setupRound, 500);
+      }, 700);
+    }, 200);
+  }
+
+  function backToMenu() {
+    overScreen.classList.add('hidden');
+    refreshMenu();
+    startScreen.classList.remove('hidden');
+  }
+
+  function refreshMenu() {
+    if (state.streak > 0) {
+      streakChip.style.display = 'inline-flex';
+      streakText.textContent = `${state.streak} day${state.streak !== 1 ? 's' : ''} streak`;
+    } else {
+      streakChip.style.display = 'none';
+    }
+    if (state.mode === 'daily') {
+      startTag.textContent = state.dailyDone
+        ? `Today's best · ${state.dailyScoreToday} · play again`
+        : `Daily challenge · ${todayKey()}`;
+    } else {
+      const stageText = state.bestStage > 1 ? ` · Best Stage ${state.bestStage}` : '';
+      startTag.textContent = `4 Stages · 50→30→10→100${stageText}`;
+    }
+    renderThemeRow();
+  }
+
+  function updateSoundButton() {
+    soundToggleBtn.textContent = soundEnabled ? '🔊' : '🔇';
+    soundToggleBtn.classList.toggle('muted', !soundEnabled);
+  }
+  updateSoundButton();
+  soundToggleBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    saveSoundPref(); updateSoundButton();
+    if (soundEnabled) { ensureAudio(); startBeep(); }
+    vibrate(20);
+  });
+
+  // ============================================================
+  // INIT
+  // ============================================================
+  spawnStars();
+  load();
+  applyTheme(state.currentTheme);
+  bestEl.textContent = state.best;
+
+  startBtn.addEventListener('click', startGame);
+  retryBtn.addEventListener('click', startGame);
+  menuBtn.addEventListener('click', backToMenu);
+
+  modeEndless.addEventListener('click', () => {
+    state.mode = 'endless';
+    modeEndless.classList.add('active'); modeDaily.classList.remove('active');
+    refreshMenu();
+  });
+  modeDaily.addEventListener('click', () => {
+    state.mode = 'daily';
+    modeDaily.classList.add('active'); modeEndless.classList.remove('active');
+    refreshMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (!state.playing && (!startScreen.classList.contains('hidden') || !overScreen.classList.contains('hidden'))) {
+        startGame();
+      }
+      return;
+    }
+    if (!state.playing) return;
+    const idx = parseInt(e.key, 10);
+    if (idx >= 1 && idx <= 9) {
+      const tiles = [...grid.children].filter(el => el.classList.contains('tile'));
+      const t = tiles[idx - 1];
+      if (t) handleTap(t);
+    }
+  });
+
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  ['touchstart','pointerdown','click'].forEach(evt => {
+    document.addEventListener(evt, () => ensureAudio(), { passive: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) ensureAudio();
+  });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (state.activeColors.length > 0) sizeGrid();
+    }, 100);
+  });
+
+  setInterval(() => { if (Math.random() < 0.4) spawnGraffiti(); }, 3500);
+
+  refreshMenu();
+  state.activeColors = pickInitialColors(4);
+  buildGrid();
+})();
+</script>
+</body>
+</html>
